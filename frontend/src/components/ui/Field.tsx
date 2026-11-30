@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
 import { classNames } from "../../lib/format";
 
@@ -75,6 +75,72 @@ export function NumberField({
   const id = useId();
   // text being typed; an empty or partial entry ("-", "0.") must not be replaced by 0 mid-typing
   const [draft, setDraft] = useState<string | null>(null);
+
+  // Sync draft whenever external value changes
+  useEffect(() => {
+    setDraft(null);
+  }, [value]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    // If field does not allow negative numbers, block typing the minus sign
+    if (min !== undefined && min >= 0 && (e.key === "-" || e.key === "Subtract")) {
+      e.preventDefault();
+      return;
+    }
+    // Block scientific 'e' / 'E' notation which causes browser parse errors in standard numbers
+    if (e.key === "e" || e.key === "E") {
+      e.preventDefault();
+      return;
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let raw = e.target.value;
+
+    // If negative inputs are disallowed, strip any minus signs from pasted or entered text
+    if (min !== undefined && min >= 0 && raw.includes("-")) {
+      raw = raw.replace(/-/g, "");
+    }
+
+    setDraft(raw);
+
+    if (raw === "") {
+      if (nullable) onChange(null);
+      return;
+    }
+
+    const num = Number(raw);
+    if (Number.isFinite(num)) {
+      // Disallow emitting negative numbers if min >= 0
+      if (min !== undefined && min >= 0 && num < 0) {
+        return;
+      }
+      // If min is defined and user typed a number below min (e.g. typing 0 when min is 1),
+      // we still let draft hold the text so they can type more digits (like 10),
+      // but do not pass invalid negative/zero numbers to parent state/backend
+      if (min !== undefined && num < min) {
+        return;
+      }
+      if (max !== undefined && num > max) {
+        return;
+      }
+      onChange(num);
+    }
+  };
+
+  const handleBlur = () => {
+    if (draft !== null && draft !== "") {
+      const num = Number(draft);
+      if (Number.isFinite(num)) {
+        let clamped = num;
+        if (min !== undefined && clamped < min) clamped = min;
+        if (max !== undefined && clamped > max) clamped = max;
+        onChange(clamped);
+      }
+    }
+    setDraft(null);
+  };
+
   return (
     <div>
       <Label htmlFor={id} hint={hint}>
@@ -86,20 +152,15 @@ export function NumberField({
           id={id}
           type="number"
           className={classNames(inputCls, suffix && "pr-12", changed && "border-warning-line bg-warning-soft/40")}
-          value={draft ?? value ?? ""}
+          value={draft ?? (value !== null && value !== undefined ? String(value) : "")}
           step={step}
           min={min}
           max={max}
           placeholder={placeholder}
           disabled={disabled}
-          onChange={(e) => {
-            const raw = e.target.value;
-            setDraft(raw);
-            if (raw === "") {
-              if (nullable) onChange(null);
-            } else if (Number.isFinite(Number(raw))) onChange(Number(raw));
-          }}
-          onBlur={() => setDraft(null)}
+          onKeyDown={handleKeyDown}
+          onChange={handleChange}
+          onBlur={handleBlur}
         />
         {suffix && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[13px] text-ink-subtle">{suffix}</span>}
       </div>

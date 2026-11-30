@@ -358,7 +358,7 @@ export function ImportDatasetModal() {
                   <NumberField label="Classes" value={syn.n_classes} min={2} max={4} onChange={(v) => setSyn({ ...syn, n_classes: v ?? 2 })} />
                   <NumberField label="Trials per class" value={syn.trials_per_class} min={4} max={400} onChange={(v) => setSyn({ ...syn, trials_per_class: v ?? 4 })} />
                   <SelectField label="Channels" value={String(syn.n_channels) as "8" | "16" | "22"} onChange={(v) => setSyn({ ...syn, n_channels: Number(v) })} options={[{ value: "8", label: "8" }, { value: "16", label: "16" }, { value: "22", label: "22" }]} />
-                  <NumberField label="Sampling rate (Hz)" value={syn.sfreq} min={64} max={1024} onChange={(v) => setSyn({ ...syn, sfreq: v ?? 128 })} />
+                  <NumberField label="Sampling rate (Hz)" value={syn.sfreq} min={64} max={1024} step={1} onChange={(v) => setSyn({ ...syn, sfreq: v && v > 0 ? v : 128 })} />
                   <NumberField label="Seed" value={syn.seed} onChange={(v) => setSyn({ ...syn, seed: v ?? 0 })} />
                   <div className="pt-6"><Toggle label="Frontal Fp1/Fp2" checked={syn.include_frontal} onChange={(v) => setSyn({ ...syn, include_frontal: v })} /></div>
                 </div>
