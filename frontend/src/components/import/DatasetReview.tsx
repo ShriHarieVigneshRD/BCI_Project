@@ -297,12 +297,30 @@ export function DatasetReview({ manifest, onPatch, busy }: { manifest: DatasetMa
           <div className="space-y-3">
             <div className="text-[13px] font-bold text-ink-muted">Sampling rates found: {s.sfreqs.join(", ") || "—"} Hz</div>
             <Segmented ariaLabel="Sampling-rate policy" value={manifest.sfreq_policy} onChange={(v) => onPatch({ sfreq_policy: v })} options={[{ value: "resample", label: "Resample to one rate" }, { value: "strict", label: "Require identical rates" }]} />
-            <div className="w-56"><NumberField label="Target rate at import (Hz)" value={manifest.target_sfreq} nullable placeholder={s.target_sfreq ? `${s.target_sfreq} (most common)` : "auto"} onChange={(v) => onPatch({ target_sfreq: v })} hint="Leave empty to use the most common rate. Further downsampling (e.g. to 128 Hz) can be done in the Preprocessing Studio." /></div>
+            <div className="w-56">
+              <NumberField
+                label="Target rate at import (Hz)"
+                value={manifest.target_sfreq}
+                min={1}
+                step={1}
+                nullable
+                placeholder={s.target_sfreq ? `${s.target_sfreq} (most common)` : "auto"}
+                onChange={(v) => onPatch({ target_sfreq: v && v > 0 ? v : null })}
+                hint="Leave empty to use the most common rate. Further downsampling (e.g. to 128 Hz) can be done in the Preprocessing Studio."
+              />
+            </div>
             {hasArrays && (
               <div className="space-y-3 rounded-2xl border border-line bg-surface p-3">
                 <div className="text-[13px] font-bold text-ink">Array file options (NumPy / CSV)</div>
                 <div className="grid grid-cols-2 gap-3">
-                  <NumberField label="Sampling rate (Hz)" value={manifest.array_options.sfreq} nullable onChange={(v) => onPatch({ array_options: { ...manifest.array_options, sfreq: v } })} />
+                  <NumberField
+                    label="Sampling rate (Hz)"
+                    value={manifest.array_options.sfreq}
+                    min={1}
+                    step={1}
+                    nullable
+                    onChange={(v) => onPatch({ array_options: { ...manifest.array_options, sfreq: v && v > 0 ? v : null } })}
+                  />
                   <SelectField label="Unit" value={manifest.array_options.unit} onChange={(v) => onPatch({ array_options: { ...manifest.array_options, unit: v } })} options={[{ value: "uV", label: "µV" }, { value: "mV", label: "mV" }, { value: "V", label: "V" }, { value: "nV", label: "nV" }, { value: "unknown", label: "unknown" }]} />
                 </div>
               </div>

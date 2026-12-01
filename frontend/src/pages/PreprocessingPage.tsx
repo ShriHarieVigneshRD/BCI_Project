@@ -218,8 +218,8 @@ function PreprocessingBody({ exp }: { exp: Experiment }) {
                   <div className="grid grid-cols-2 gap-3">
                     <SelectField label="Type" value={cfg.filter.kind} onChange={(v) => set("filter", { kind: v })} options={[{ value: "bandpass", label: "Band-pass" }, { value: "highpass", label: "High-pass" }, { value: "lowpass", label: "Low-pass" }]} />
                     <SelectField label="Design" value={cfg.filter.method} onChange={(v) => set("filter", { method: v, phase: v === "fir" ? (cfg.filter.phase === "causal" ? "minimum" : cfg.filter.phase) : cfg.filter.phase === "minimum" ? "causal" : cfg.filter.phase })} options={[{ value: "fir", label: "FIR (firwin)" }, { value: "iir", label: "IIR (Butterworth)" }]} />
-                    {cfg.filter.kind !== "lowpass" && <NumberField label="High-pass cutoff" suffix="Hz" step={0.5} value={cfg.filter.l_freq} nullable onChange={(v) => set("filter", { l_freq: v })} />}
-                    {cfg.filter.kind !== "highpass" && <NumberField label="Low-pass cutoff" suffix="Hz" step={1} value={cfg.filter.h_freq} nullable onChange={(v) => set("filter", { h_freq: v })} hint={`Must stay below Nyquist (${s.sfreq / 2} Hz).`} />}
+                    {cfg.filter.kind !== "lowpass" && <NumberField label="High-pass cutoff" suffix="Hz" min={0.1} step={0.5} value={cfg.filter.l_freq} nullable onChange={(v) => set("filter", { l_freq: v && v > 0 ? v : null })} />}
+                    {cfg.filter.kind !== "highpass" && <NumberField label="Low-pass cutoff" suffix="Hz" min={0.1} step={1} value={cfg.filter.h_freq} nullable onChange={(v) => set("filter", { h_freq: v && v > 0 ? v : null })} hint={`Must stay below Nyquist (${s.sfreq / 2} Hz).`} />}
                     <SelectField label="Phase" value={cfg.filter.phase} onChange={(v) => set("filter", { phase: v })} hint="Zero-phase preserves timing; causal/minimum phase delays signals." options={cfg.filter.method === "fir" ? [{ value: "zero", label: "Zero-phase" }, { value: "minimum", label: "Minimum-phase (causal)" }] : [{ value: "zero", label: "Zero-phase (forward-backward)" }, { value: "causal", label: "Causal (forward only)" }]} />
                     {cfg.filter.method === "iir" && <NumberField label="IIR order" value={cfg.filter.iir_order} min={1} max={10} onChange={(v) => set("filter", { iir_order: v ?? 4 })} />}
                   </div>
@@ -232,14 +232,14 @@ function PreprocessingBody({ exp }: { exp: Experiment }) {
               <Stage n={3} title="Artifact handling" summary={[cfg.artifacts.amplitude_enabled && `±${cfg.artifacts.amplitude_threshold_uv} µV`, cfg.artifacts.flat_enabled && "flat", cfg.ica.enabled && "ICA"].filter(Boolean).join(" · ") || "none"}>
                 {s.structure === "continuous" && <Toggle label="Reject epochs overlapping BAD annotations" checked={cfg.artifacts.reject_bad_segments} onChange={(v) => set("artifacts", { reject_bad_segments: v })} />}
                 <Toggle label="Amplitude rejection" checked={cfg.artifacts.amplitude_enabled} onChange={(v) => set("artifacts", { amplitude_enabled: v })} description="Reject an epoch if any channel's peak-to-peak exceeds the threshold." />
-                {cfg.artifacts.amplitude_enabled && <NumberField label="Peak-to-peak threshold" suffix="µV" value={cfg.artifacts.amplitude_threshold_uv} onChange={(v) => set("artifacts", { amplitude_threshold_uv: v ?? 150 })} />}
+                {cfg.artifacts.amplitude_enabled && <NumberField label="Peak-to-peak threshold" suffix="µV" min={1} value={cfg.artifacts.amplitude_threshold_uv} onChange={(v) => set("artifacts", { amplitude_threshold_uv: v && v > 0 ? v : 150 })} />}
                 <Toggle label="Flat-signal rejection" checked={cfg.artifacts.flat_enabled} onChange={(v) => set("artifacts", { flat_enabled: v })} />
-                {cfg.artifacts.flat_enabled && <NumberField label="Minimum peak-to-peak" suffix="µV" step={0.1} value={cfg.artifacts.flat_threshold_uv} onChange={(v) => set("artifacts", { flat_threshold_uv: v ?? 0.5 })} />}
+                {cfg.artifacts.flat_enabled && <NumberField label="Minimum peak-to-peak" suffix="µV" min={0.01} step={0.1} value={cfg.artifacts.flat_threshold_uv} onChange={(v) => set("artifacts", { flat_threshold_uv: v && v > 0 ? v : 0.5 })} />}
                 <div className="rounded-xl border border-line bg-surface p-3.5">
                   <Toggle label="ICA (inspection & component rejection)" checked={cfg.ica.enabled} onChange={(v) => set("ica", { enabled: v, exclude: [] })} description="Fitted on the training partition only, never on test trials." />
                   {cfg.ica.enabled && (
                     <div className="mt-3 grid grid-cols-2 gap-3">
-                      <NumberField label="Components" value={cfg.ica.n_components} nullable placeholder="all" step={1} onChange={(v) => set("ica", { n_components: v, exclude: [] })} hint="An integer keeps that many PCA components before ICA; a fraction between 0 and 1 keeps enough components to explain that share of variance. Fewer components = coarser decomposition." />
+                      <NumberField label="Components" value={cfg.ica.n_components} min={0.01} nullable placeholder="all" step={1} onChange={(v) => set("ica", { n_components: v && v > 0 ? v : null, exclude: [] })} hint="An integer keeps that many PCA components before ICA; a fraction between 0 and 1 keeps enough components to explain that share of variance. Fewer components = coarser decomposition." />
                       <SelectField label="Algorithm" value={cfg.ica.method} onChange={(v) => set("ica", { method: v, exclude: [] })} options={[{ value: "fastica", label: "FastICA" }, { value: "infomax", label: "Infomax" }]} />
                       <div className="col-span-2">
                         <Button size="sm" variant="soft" icon={<Sparkles className="size-4" />} loading={busy === "ica"} onClick={fitIca}>Fit ICA on training data</Button>
@@ -250,7 +250,7 @@ function PreprocessingBody({ exp }: { exp: Experiment }) {
               </Stage>
               <Stage n={4} title="Resampling" enabled={cfg.resample.enabled} summary={cfg.resample.enabled ? `${s.sfreq} → ${cfg.resample.target_sfreq} Hz` : `keep ${s.sfreq} Hz`}>
                 <Toggle label="Resample" checked={cfg.resample.enabled} onChange={(v) => set("resample", { enabled: v })} description="Polyphase resampling with an anti-aliasing FIR filter; time axes are updated." />
-                {cfg.resample.enabled && <NumberField label="Target rate" suffix="Hz" value={cfg.resample.target_sfreq} onChange={(v) => set("resample", { target_sfreq: v ?? 128 })} />}
+                {cfg.resample.enabled && <NumberField label="Target rate" suffix="Hz" min={1} step={1} value={cfg.resample.target_sfreq} onChange={(v) => set("resample", { target_sfreq: v && v > 0 ? v : 128 })} />}
               </Stage>
               <Stage n={5} title="Epoching & classes" defaultOpen={cfg.epoching.mode === "windows"} summary={`${ep.mode === "windows" ? `Sliding ${ep.window_s} s windows, ${ep.step_s} s step` : ep.mode === "events" ? `Fixed window ${ep.tmin}–${ep.tmax} s per event` : ep.mode} · ${ep.classes?.length ?? classes.length} classes`}>
                 {s.structure === "continuous" ? (
